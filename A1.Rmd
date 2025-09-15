@@ -1,0 +1,1176 @@
+---
+title: "FRE 501 - Assignment 1"
+author: "Isaac Qi, Nicole Tan, Safiya Adamu"
+date: "`r Sys.Date()`"
+---
+
+```{r setup, include=FALSE}
+# default output = show code, hide warnings and outputs
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+# Introduction
+
+We've compiled all parts into one R Markdown file. All libraries needed are loaded in the chunk below. All code is executable within the Assignment 1.Rproj file, and all files paths are reproducible using the here() function.
+
+```{r}
+library(tidyverse) # includes ggplot2, dplyr, tidyr, readr, and lubridate
+library(here)
+library(jsonlite) # Q1: for loading json files
+library(lmerTest) # Linear regression
+```
+
+# Question 1 - Led by Safiya Adamu
+
+## Commitment of Traders(COT)
+
+Question 1 evaluates merchants' average net position in the natural gas futures market when there is an expected or unexpected change in average temperature. First, we aim to identify if there is an inherent seasonality factor for merchants' likelihood to hedge. Then we evaluate how temperature influences their decision making. We begin by assuming that the colder months will see more hedging activity due to the raw increase in sales as households require more heating, leading to a large and negative average net position as more merchants take on short positions. Net position is calculated as merchant longs minus merchant shorts. 
+
+## Part A
+
+```{r 1A}
+# Original chunk for loading libraries
+```
+
+```{r 1B}
+# Import COT_Data
+COT_Data <- fromJSON(here("1","COT Data.json")) 
+```
+
+```{r 1C}
+# Change data type chr to numeric for columns 11-188
+COT_Data <- COT_Data %>%
+  mutate(across(11:188, as.numeric)
+  )
+```
+
+```{r 1D}
+# Select and rename relevant columns, drop _1,_old_2 versions
+COT_Data_New <- COT_Data %>%
+select(
+    Date  = report_date_as_yyyy_mm_dd,
+    open_interest = open_interest_all,
+    merch_long  = prod_merc_positions_long,
+    merch_short = prod_merc_positions_short,
+    swap_long   = swap_positions_long_all,
+    swap_short  = swap__positions_short_all,
+    swap_spread = swap__positions_spread_all,
+    money_long  = m_money_positions_long_all,
+    money_short = m_money_positions_short_all,
+    money_spread = m_money_positions_spread,
+    other_long  = other_rept_positions_long,
+    other_short = other_rept_positions_short,
+    other_spread = other_rept_positions_spread,
+    nonrep_long = nonrept_positions_long_all,
+    nonrep_short= nonrept_positions_short_all,
+    totrep_long = tot_rept_positions_long_all,
+    totrep_short = tot_rept_positions_short
+  )
+```
+
+```{r 1E}
+# Change Date to Date format
+COT_Data_New <- COT_Data_New %>%
+  mutate(Date = as.Date(Date))
+```
+
+```{r 1F}
+# Calculate total reported long
+COT_Data_New$calculated_totrep_long <- COT_Data_New$merch_long+ 
+                                       COT_Data_New$swap_long+ 
+                                       COT_Data_New$swap_spread+ 
+                                       COT_Data_New$money_long+ 
+                                       COT_Data_New$money_spread+ 
+                                       COT_Data_New$other_long+ 
+                                       COT_Data_New$other_spread
+```
+
+```{r 1G}
+# Calculate total reported short
+COT_Data_New$calculated_totrep_short <- COT_Data_New$merch_short+ 
+                                        COT_Data_New$swap_short+ 
+                                        COT_Data_New$swap_spread+ 
+                                        COT_Data_New$money_short+ 
+                                        COT_Data_New$money_spread+ 
+                                        COT_Data_New$other_short+ 
+                                        COT_Data_New$other_spread
+```
+
+```{r 1H, message=TRUE}
+# Check that calculated_totrep_long & calculated_totrep_short = totrep_long & totrep_short
+all(COT_Data_New$totrep_long == COT_Data_New$calculated_totrep_long)
+all(COT_Data_New$totrep_short == COT_Data_New$calculated_totrep_short)
+```
+
+```{r 1I}
+# Calculate open_interest_long & open_interest_short 
+calculated_open_interest_long <- COT_Data_New$totrep_long + COT_Data_New$nonrep_long
+calculated_open_interest_short <- COT_Data_New$totrep_short + COT_Data_New$nonrep_short
+```
+
+```{r 1J, message=TRUE}
+# Check if each of these columns sum to the values of open interest in the dataset
+all(calculated_open_interest_long == COT_Data_New$open_interest)
+all(calculated_open_interest_short == COT_Data_New$open_interest)
+```
+
+### Visualization
+
+```{r 1K}
+# Calculate merch_net_position for commercial firms (merch_long - merch_short)
+COT_Data_New$merch_net_position <- COT_Data_New$merch_long - COT_Data_New$merch_short
+```
+
+We will first filter by year, then calculate the average net position per month. We take the average as net positions does not reflect trading volume. Next, we plot the data to assess seasonality.
+
+```{r 1L, message=TRUE}
+# Filtering for 2022
+year_2022<- COT_Data_New %>% 
+   filter(year(Date) == 2022) %>% 
+   mutate(month = month(Date))
+
+# Group by month and compute the average monthly net position
+monthly_2022 <- year_2022 %>%
+  group_by(month) %>%
+  summarise(average_net = mean(merch_net_position, na.rm = TRUE))
+
+# Line graph plot with ggplot2
+P2022 <- ggplot(monthly_2022, aes(x = month, y = average_net)) +
+  geom_line(color = "red", size = 1) +
+  geom_point(color = "red", size = 2) +
+  scale_x_continuous(breaks = 1:12, labels = month.abb) +  # add month labels
+  labs(title = "Monthly Average Net Trading Position of Commercial Firms (2022)",
+       x = "Month",
+       y = "Average Net Position (Long - Short)") +
+  theme_minimal()
+
+P2022
+```
+
+This graph makes sense as merchants will likely have overall negative net positions given that they hedge by taking a short position. We do observe seasonality in the data, where the number of positions in months that require more heating has less overall positions than the summer, which contradicts our original hypothesis. We expected there to be more hedges as overall sales are higher in the winter, which is not what we observe here. We move on to plotting the same graph for 5 more years.
+
+```{r 1M}
+
+# Select the years of interest
+years_to_plot <- c(2011, 2013, 2017, 2021, 2022, 2023)
+
+# Filter selected years and calculate monthly average net position
+multi_year_data <- COT_Data_New %>%
+  mutate(year = year(Date),
+     month= month(Date)) %>%
+  filter(year %in% years_to_plot) %>%
+  group_by(year,month)%>%
+  summarise(
+    average_net = mean(merch_net_position, na.rm =TRUE), .groups = "drop")
+
+# plot monthly average net positions for selected years
+P_multi_years <- ggplot(multi_year_data, aes(x = month, y = average_net, color = factor(year))) +
+  geom_line(size = 1) +
+  geom_point(size = 2) +
+  scale_x_continuous(breaks = 1:12, labels = month.abb) +  # month labels
+  labs(title = "Monthly Average Net Trading Position of Commercial Firms",
+       x = "Month",
+       y = "Average Net Position (Long - Short)",
+       color = "Year") +
+  theme_minimal()
+
+P_multi_years
+```
+
+### Conclusion
+From the combined graph above, we confirm that our observation from just year 2022 is reproducible, where in many cases, summers see the most hedging from merchants compared to colder months where natural gas use is higher. In general, we do observe that merchants are shorting to hedge their risks. 
+
+The output confirms seasonality in the data on a monthly basis, but more analysis is needed to understand why this particular trend is observed. Next, we will assess the seasonality in combined trading position but within a single month.
+
+```{r 1N}
+# Filter for January across all years and compute the yearly average net position
+month_data <- COT_Data_New %>%
+  mutate(year = year(Date), 
+         month = month(Date)) %>%
+  filter(month == 1) %>%
+  group_by(year) %>%
+  summarise(
+    average_net = mean(merch_net_position, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# Plot the average net position for that month across years
+P_Jan <- ggplot(month_data, aes(x = year, y = average_net)) +
+  geom_line(size = 1, color = "blue") +
+  geom_point(size = 2, color = "blue") +
+  labs(title = paste("Net Trading Position in January Across Years"),
+       x = "Year",
+       y = "Average Net Position (Long - Short)") +
+  theme_minimal()
+
+P_Jan
+```
+
+January shows a general downward trend of average net positions over time, descriptively suggesting that merchants are hedging more over time. However, average net position in January over years seems to be quite volatile and suggests that while seasonality exists, there are other yearly factors that might drive merchants' perception of risk. Particularly, some Januarys (2009, 2015) show a positive net position which contrasts with 2017's below -100000 net positions.
+
+```{r 1O}
+# Filter for June across all years and compute the yearly average net position
+month_data <- COT_Data_New %>%
+  mutate(year = year(Date), 
+         month = month(Date)) %>%
+  filter(month == 6) %>%
+  group_by(year) %>%
+  summarise(
+    average_net = mean(merch_net_position, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# Plot the average net position for that month across years
+P_June <- ggplot(month_data, aes(x = year, y = average_net)) +
+  geom_line(size = 1, color = "orange") +
+  geom_point(size = 2, color = "orange") +
+  labs(title = paste("Net Trading Position in June Across Years"),
+       x = "Year",
+       y = "Average Net Position (Long - Short)") +
+  theme_minimal()
+
+P_June
+```
+
+```{r 1P}
+# Filter for December across all years and compute the yearly average net position
+month_data <- COT_Data_New %>%
+  mutate(year = year(Date), 
+         month = month(Date)) %>%
+  filter(month == 12) %>%
+  group_by(year) %>%
+  summarise(
+    average_net = mean(merch_net_position, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# Plot the average net position for that month across years
+P_Dec <- ggplot(month_data, aes(x = year, y = average_net)) +
+  geom_line(size = 1, color = "orange") +
+  geom_point(size = 2, color = "orange") +
+  labs(title = paste("Net Trading Position in December Across Years"),
+       x = "Year",
+       y = "Average Net Position (Long - Short)") +
+  theme_minimal()
+
+P_Dec
+```
+
+```{r 1Q}
+# Choose the months you want to compare
+months_to_plot <- c(1, 6, 12)   # Jan, June, Dec
+
+# Filter for those months across all years and compute the yearly averages
+month_data <- COT_Data_New %>%
+  mutate(year = year(Date),
+         month = month(Date)) %>%
+  filter(month %in% months_to_plot) %>%
+  group_by(year, month) %>%
+  summarise(average_net = mean(merch_net_position, na.rm = TRUE), .groups = "drop") %>%
+  mutate(month = factor(month, levels = months_to_plot, 
+                        labels = month.name[months_to_plot]))
+
+# Plot all selected months together
+P_multi <- ggplot(month_data, aes(x = year, y = average_net, color = month)) +
+  geom_line(size = 1) +
+  geom_point(size = 2) +
+  labs(title = "Net Merchant Trading Position (Jan, Jun, Dec) Across Years",
+       x = "Year",
+       y = "Average Net Position (Long - Short)",
+       color = "Month") +
+  theme_minimal()
+
+P_multi
+```
+
+### Conclusion
+
+Based on our original assumption, we would expect January and December to have the lowest average merchant net positions where there are much more shorts than longs for merchants. However, that is not what we observed here; merchants are shorting more in the summers than winters. By graphing months individually across years, we see that the amount per year within month differs in a manner that is unlikely just noise. External factors, such as the state of the economy, weather, or the existence of a pandemic likely influences merchants' decision to hedge. Overall, the evidence points to a mix of seasonality and non-seasonality in merchants’ net trading positions. 
+
+## Part B
+
+Heating degree days (HDD) is a common way to aggregate daily temperature values into a monthly
+cumulative value. Heating degree days (HDD) are a measure of how much (and for how long) outside air temperature is below a certain threshold, usually taken as 18°C (65°F). The idea is that the colder it is outside, the more heating is needed indoors.
+
+```{r 1R}
+# import hdd data
+HDD_Data <- read_csv(here("1", "Heating_Degree_days_U.S..csv"))
+colnames(HDD_Data) <- as.character(HDD_Data[4, ])
+
+HDD_Data <- HDD_Data[-(1:4), ] %>%
+  rename(HDD = `Heating Degree days: U.S. heating degree days`) %>%
+  mutate(
+    ym = floor_date(my(Month), "month"),
+    month = month(ym),
+    HDD = as.numeric(HDD)
+  ) %>%
+  select(-Month) %>%
+  arrange(ym)
+
+# monthly normals by calendar month (long-run average)
+HDD_norm <- HDD_Data %>%
+  group_by(month) %>%
+  summarise(HDD_norm = mean(HDD, na.rm = TRUE), .groups = "drop")
+
+# attach unexpected HDD
+HDD_unexpected <- HDD_Data %>%
+  left_join(HDD_norm, by = "month") %>%
+  mutate(unexpected_HDD = HDD - HDD_norm) %>%
+  select(ym, month, HDD, unexpected_HDD)
+
+# take the averages of COT_Data
+COT_Monthly <- COT_Data_New %>%
+  mutate(ym = floor_date(Date, "month")) %>%
+  group_by(ym) %>%
+  summarise(
+    across(where(is.numeric), ~ mean(.x, na.rm = TRUE)),
+    .groups = "drop"
+  ) %>%
+  arrange(ym)
+
+```
+
+```{r 1S}
+# join monthly COT_Data and HDD_Data 
+COT_HDD <- inner_join(HDD_unexpected, COT_Monthly, by = "ym")
+```
+
+```{r 1T}
+# Filtering winter months
+winter <- COT_HDD  %>%
+   filter (month %in% c(11,12,1,2,3))
+```
+
+```{r 1U}
+# scatter plot: HDD & merchant net position
+ggplot(winter, aes(x = HDD, y = merch_net_position)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = TRUE, color = "green") +
+  labs(title = "Commercial Net Positions vs Heating Degree Days (Winter)",
+       x = "Monthly HDD", y = "Average Net Merchant Position")
+
+# scatter plot: unexpected HDD & merchant net position
+ggplot(winter, aes(x = unexpected_HDD, y = merch_net_position)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = TRUE, color = "green") +
+  labs(title = "Commercial Net Positions vs Unexpected HDD (Winter)",
+       x = "Unexpected HDD (HDD - monthly norm)", y = "Average Net Merchant Position")
+```
+
+```{r 1V}
+# double checking interpretation statistically
+summary(lm(merch_net_position ~ HDD, data = winter))
+summary(lm(merch_net_position ~ unexpected_HDD, data = winter))
+```
+
+### Conclusion
+
+Looking at the scatter plot for HDD and unexpected HDD, the relationship between Heating Degree Days (HDD) and merchants’ net positions in natural gas futures appears insignificant. The regression line is almost flat for HDD and mildly sloped for unexpected HDD, suggesting that there is no strong positive or negative relationship.
+
+That said, many factors can still come into play. For example, the unexpected HDD is calculated at the national level which obscures regional drivers. States such as Florida or California are likely to respond to sudden weather shocks differently than say Maine or New York. In addition, unexpected HDD was calculated with the monthly mean across all years, which obscures the effects of climate change. Lastly, there could be noise that obscures how people react to unexpected weather changes, such as regional income level.
+
+Furthermore, the data points are widely scattered and do not cluster around the regression line, which is reflected by the low explanatory power of the R-squared values (0% and 0.0046%, respectively). This reinforces the idea that merchants’ net positions are not strongly explained by HDD values.
+
+# Question 2 - Led by Isaac Qi
+
+## Part A: 
+
+1) Filter for relevant columns 
+2) Filter for only NG firms
+3) Aggregate 2014-2017 data
+
+Note: This is the final consolidated version after data probing has been completed; original exploratory code can also be provided.
+
+```{r Part_A_Data_Aggregation}
+
+# lists needed for filtering
+months <- c("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+columns_needed <- c("Plant Id","Plant State", "YEAR", "Reported\nFuel Type Code", paste0("Netgen\n", months), paste0("Elec_MMBtu\n", months))
+
+# lists needed for looping
+years <- 2014:2017
+temp_loop <- list()
+
+# data aggregation loop
+for (i in years) {
+  file <- here("2", "data", "powerplant", paste0(i, ".csv"))
+  temp <- read.csv(file)
+  
+# use row 5 as column names, then drop top 5 rows
+  colnames(temp) <- as.character(temp[5, ])
+  temp <- temp[-(1:5), ]
+
+# for each iteration of the loop,
+  temp <- temp %>%
+    select(all_of(columns_needed)) %>% # select only columns needed
+    rename(Year = YEAR) %>% # rename YEAR to Year for... cleanliness?
+    mutate(Year = i) %>% # raw data has some empty Year fields; ensures all Year = file name
+    filter(`Reported\nFuel Type Code` == "NG") # filter for only NG firms
+
+# adds current iteration of temp to the list position of the length of the list temp_loop +1
+  temp_loop[[length(temp_loop) + 1]] <- temp 
+}
+
+# binds all rows in temp_loop into one aggregated data file
+powerplant_data <- bind_rows(temp_loop)
+
+```
+
+## Part B: 
+
+1) Handle "."
+2) Calculate heat rate
+3) Filter for the designated 7 states
+
+```{r Part_B_Data_Cleaning, echo=TRUE, message=FALSE, warning=FALSE}
+
+# "." means missing, not 0; economically, plants could report . if data wasn't collected
+# we cannot reasonably gauge these missing values, so let's mark them as NA
+
+# replace "." with NA for any fields within the powerplant_data dataframe
+powerplant_data[powerplant_data == "."] <- NA
+
+# however, we don't want to filter them out completely since some months may be missing while other months have valuable data
+# we proceed by using na.rm = TRUE to bypass the NA issue
+
+# original data had data stored as character values with commas
+# parse_number from the readr package turns chr values into dbl while ignoring all non-numerical values
+# we only want to parse character values in electricity and net generation columns
+powerplant_data <- powerplant_data %>%
+  mutate(
+# across() will look for columns starting with "Netgen" or "Elec" and parse
+    across((starts_with("Netgen") | starts_with("Elec")), 
+           parse_number)
+  )
+
+# originally, I went ahead and calculated heat rate by dividing the Quantity Consumed for Electricity (MMBtu) column by the Electricity Net Generation (MWh) column by month at this point
+
+# however, later in the assignment I see that some duplicated rows are meaningful and should be summed as this assignment focuses on the firm level - therefore, I will sum them here first before calculating the heat rate.
+
+powerplant_data <- powerplant_data %>%
+  group_by(`Plant Id`, `Plant State`, Year) %>%
+  summarise(
+    across(starts_with("Netgen"), sum, na.rm = TRUE),
+    across(starts_with("Elec"), sum, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# the data contains 0s which will result in INF, -INF, NaN, or NA
+# need to use safe divide to mitigate this
+
+# AI Disclaimer: AI was used to type and format the code here following my prompt:
+# Please expand and format my code across all 12 months (use full name) within mutate() in R: "HeatRate_month = ifelse(`Netgen\nmonth` == 0, NA, `Elec_MMBtu\nmonth` / `Netgen\nmonth`)"
+
+heatrate <- powerplant_data %>%
+  mutate(
+    HeatRate_January   = ifelse(`Netgen\nJanuary`   == 0, NA, `Elec_MMBtu\nJanuary`   / `Netgen\nJanuary`),
+    HeatRate_February  = ifelse(`Netgen\nFebruary`  == 0, NA, `Elec_MMBtu\nFebruary`  / `Netgen\nFebruary`),
+    HeatRate_March     = ifelse(`Netgen\nMarch`     == 0, NA, `Elec_MMBtu\nMarch`     / `Netgen\nMarch`),
+    HeatRate_April     = ifelse(`Netgen\nApril`     == 0, NA, `Elec_MMBtu\nApril`     / `Netgen\nApril`),
+    HeatRate_May       = ifelse(`Netgen\nMay`       == 0, NA, `Elec_MMBtu\nMay`       / `Netgen\nMay`),
+    HeatRate_June      = ifelse(`Netgen\nJune`      == 0, NA, `Elec_MMBtu\nJune`      / `Netgen\nJune`),
+    HeatRate_July      = ifelse(`Netgen\nJuly`      == 0, NA, `Elec_MMBtu\nJuly`      / `Netgen\nJuly`),
+    HeatRate_August    = ifelse(`Netgen\nAugust`    == 0, NA, `Elec_MMBtu\nAugust`    / `Netgen\nAugust`),
+    HeatRate_September = ifelse(`Netgen\nSeptember` == 0, NA, `Elec_MMBtu\nSeptember` / `Netgen\nSeptember`),
+    HeatRate_October   = ifelse(`Netgen\nOctober`   == 0, NA, `Elec_MMBtu\nOctober`   / `Netgen\nOctober`),
+    HeatRate_November  = ifelse(`Netgen\nNovember`  == 0, NA, `Elec_MMBtu\nNovember`  / `Netgen\nNovember`),
+    HeatRate_December  = ifelse(`Netgen\nDecember`  == 0, NA, `Elec_MMBtu\nDecember`  / `Netgen\nDecember`)
+  )
+
+# create a new simplified dataframe by selecting:
+# Plant Id, Plant State, Year, Net Generation, and Heat Rate columns.
+
+simplified_df <- heatrate %>%
+  select(
+    "Plant Id","Plant State", "Year", paste0("Netgen\n", months), paste0("HeatRate_", months) 
+  )
+
+# filter for TX, WA, MA, CA, AZ, KS (only 6 states here) added NY
+output_B <- simplified_df %>%
+  filter(`Plant State` %in% c("TX", "WA", "MA", "CA", "AZ", "KS", "NY"))
+
+```
+
+```{r Part_B.2_Data_Check, echo=TRUE, message=FALSE, warning=FALSE}
+
+heatrate_check <- output_B %>%
+  summarise(
+    total     = sum(!is.na(c_across(starts_with("HeatRate")))), # sum all non-empty rows with columns starting with HeatRate
+    negatives = sum(c_across(starts_with("HeatRate")) < 0, na.rm = TRUE), # negative
+    positives = sum(c_across(starts_with("HeatRate")) >= 0, na.rm = TRUE) # positive
+  ) %>%
+  mutate(percent_negative = 100 * negatives / total)
+
+heatrate_check
+
+```
+
+## Part C: 
+
+1) antijoin excluded.csv
+2) filter out very small (NetGen < 0.5 million MWH) and very large firms (>5 million MWH)
+3) filter out heat rate < 6 for large modern plant
+4) filter out heat rate > 16 for older plant
+5) group data by Plant Id, Plant_State , Year using the max function within summarise()
+    for this part, I opted to sum instead - see reasoning in the code below.
+6) group the data by state, and then average the calculated heat rate across months, years and firms for one entry per state.
+
+```{r Part_C_Data_Processing, echo=TRUE, message=FALSE, warning=FALSE}
+
+# start with importing excludeDF.csv and renaming its columns to match final_B
+excludeDF <- read.csv(here("2", "data", "excludeDF.csv")) %>%
+  rename(`Plant Id` = plant_id) %>%
+  rename(`Plant State` = plant_state) %>%
+  rename(Year = year)
+
+# antijoin excludeDF from final_B
+excluded_B <- anti_join(
+  # the two `Plant Id` types didn't match, so we convert both to chr
+  output_B %>% mutate(`Plant Id` = as.character(`Plant Id`)), 
+  excludeDF %>% mutate(`Plant Id` = as.character(`Plant Id`)), 
+  by = c("Plant Id", "Plant State", "Year")
+)
+
+# reasoning for why I summed the data earlier on in the workflow is listed below:
+
+# first, we need to deal with multiple entries per firm before filtering netgen sums
+# looking further into the data, some firms have multiple rows due to differing prime movers
+# most firms with a second row containing very small data have the same prime mover
+# for accuracy sake, I opt to summarize using sum rather than max
+
+# filter out very small (NetGen < 0.5 million MWH) and very large firms (>5 million MWH)
+kept_netgen <- excluded_B %>%
+  rowwise() %>%
+  mutate(Netgen_Sum = sum(c_across(starts_with("Netgen")), na.rm = TRUE)) %>%
+  ungroup() %>%
+  filter(Netgen_Sum >= 500000 & Netgen_Sum <= 5000000)
+
+# filter out heat rate violating < 6 > 16 as a whole; no need to identify which plants
+kept_heatrate <- kept_netgen %>%
+  rowwise() %>% # calculate average heat rate per row
+  mutate(Mean_HeatRate = mean(c_across(starts_with("HeatRate")), na.rm = TRUE)) %>%
+  ungroup() %>%
+  filter(Mean_HeatRate >= 6 & Mean_HeatRate <= 16)
+
+# group the data by state, and then average the calculated heat rate across months, years and firms. 
+# we already calculated the monthly average per year per firm
+# step 1: calculate the heat rate across years per firm
+firm_mean <- kept_heatrate %>%
+  group_by(`Plant Id`, `Plant State`) %>%
+  summarise(
+    Firm_Mean_HeatRate = mean(Mean_HeatRate, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# step 2: average across all firms per state
+state_mean <- firm_mean %>%
+  group_by(`Plant State`) %>%
+  summarise(
+    State_Mean_HeatRate = mean(Firm_Mean_HeatRate, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  rename(State = `Plant State`) %>%
+  rename(HeatRate = `State_Mean_HeatRate`)
+
+state_mean
+
+```
+
+
+## Part D: 
+1) download EIA files containing daily wholesale electricity & natural gas prices for 2014-2017
+2) import and create two dfs
+3) filter for the states included in the analysis
+4) join the two dfs using a dictionary
+5) clean the dfs' duplicate entries
+6) left_join with state_mean for final analysis
+
+```{r Part_D_Analysis, echo=TRUE, message=FALSE, warning=FALSE}
+
+# electricity data
+# load in data and bind into one large df
+electricity_2014 <- read.csv(here("2", "data", "electricity", "2014_electricity.csv"))
+electricity_2015 <- read.csv(here("2", "data", "electricity", "2015_electricity.csv"))
+electricity_2016 <- read.csv(here("2", "data", "electricity", "2016_electricity.csv"))
+electricity_2017 <- read.csv(here("2", "data", "electricity", "2017_electricity.csv"))
+
+electricity_price <- rbind(electricity_2014, electricity_2015, electricity_2016, electricity_2017)
+
+# rename columns, select only needed columns
+electricity_price <- electricity_price %>%
+  rename(Weighted_Avg_Price = Wtd.avg.price...MWh) %>%
+  rename(Date = Trade.date) %>%
+  rename(Hub = Price.hub) %>%
+  select(
+    Hub, Date, Weighted_Avg_Price, Delivery.start.date #using delivery.start.date to check date format errors
+  )
+
+# date format correction
+electricity_price <- electricity_price %>%
+  mutate(Date = case_when(
+    Date == "01-12-17" ~ "2017-01-12", 
+    Date == "12-01-14" ~ "2014-12-01",
+    TRUE ~ Date
+  )) %>%
+  select(-Delivery.start.date)
+
+# natural gas data
+# load in data and bind into one large df
+ng_2014 <- read.csv(here("2", "data", "ng", "2014_ng.csv"))
+ng_2015 <- read.csv(here("2", "data", "ng", "2015_ng.csv"))
+ng_2016 <- read.csv(here("2", "data", "ng", "2016_ng.csv"))
+ng_2017 <- read.csv(here("2", "data", "ng", "2017_ng.csv"))
+
+ng_price <- rbind(ng_2014, ng_2015, ng_2016, ng_2017)
+
+# rename columns, select only needed columns
+ng_price <- ng_price %>%
+  rename(Weighted_Avg_Price = Wtd.avg.price...MMBtu) %>%
+  rename(Date = Trade.date) %>%
+  rename(Hub = Price.hub) %>%
+  select(
+    Hub, Date, Weighted_Avg_Price
+  )
+
+# drop two NA rows (note that 2014 data starts in March)
+ng_price <- ng_price[complete.cases(ng_price), ]
+
+# create a dictionary to look up state vs hub
+state_hub <- c(
+  "ERCOT North 345KV Peak" = "TX",
+  "Henry" = "TX",
+  "Indiana Hub RT Peak" = "KS",
+  "Chicago Citygates" = "KS",
+  "Mid C Peak" = "WA",
+  "Malin" = "WA",
+  "Nepool MH DA LMP Peak" = "MA",
+  "Algonquin Citygates" = "MA",
+  "NP15 EZ Gen DA LMP Peak" = "CA",
+  "PG&E - Citygate" = "CA",
+  "Palo Verde Peak" = "AZ",
+  "Socal-Ehrenberg" = "AZ",
+  "PJM WH Real Time Peak" = "NY",
+  "TETCO-M3" = "NY"
+)
+
+# electricity: add a column for hubs that matches the state
+electricity_price$State <- state_hub[electricity_price$Hub]
+electricity_price_filtered <- electricity_price %>% 
+  filter(!is.na(State))
+# check if all states are present
+unique(electricity_price_filtered$State)
+
+# ng: add a column for hubs that matches the state
+ng_price$State <- state_hub[ng_price$Hub]
+ng_price_filtered <- ng_price %>% filter(!is.na(State))
+# check if all states are present
+unique(ng_price_filtered$State)
+# found CA formatted as "PG&E - Citygate", corrected
+
+# since we always take the mean if duplicates exist, just summarise
+unique_elec <- electricity_price_filtered %>%
+  group_by(State, Hub, Date) %>%
+  summarise(Weighted_Avg_Price = mean(Weighted_Avg_Price, na.rm = TRUE)) %>%
+  ungroup()
+
+unique_ng <- ng_price_filtered %>%
+  group_by(State, Hub, Date) %>%
+  summarise(Weighted_Avg_Price = mean(Weighted_Avg_Price, na.rm = TRUE)) %>%
+  ungroup()
+
+# group the data by state, and then average the calculated heat rate across months then years (since firms are unique). 
+library(lubridate)
+# electricity
+# step 1 average across months
+elec_month_mean <- unique_elec %>%
+  mutate(
+    Year  = year(as.Date(Date)),
+    Month = month(as.Date(Date)) 
+  ) %>%
+  group_by(State, Hub, Year, Month) %>%
+  summarise(
+    Month_Mean_Price = mean(Weighted_Avg_Price, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# step 2 average across year
+elec_year_mean <- elec_month_mean %>%
+  group_by(State, Hub, Year) %>%
+  summarise(
+    Year_Mean_Price = mean(Month_Mean_Price, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# step 3 average price overall
+elec_mean <- elec_year_mean %>%
+  group_by(State, Hub) %>%
+  summarise(
+    Elec_Price = mean(Year_Mean_Price, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# ng
+# step 1 average across months
+ng_month_mean <- unique_ng %>%
+  mutate(
+    Year  = year(as.Date(Date)),
+    Month = month(as.Date(Date)) 
+  ) %>%
+  group_by(State, Hub, Year, Month) %>%
+  summarise(
+    Month_Mean_Price = mean(Weighted_Avg_Price, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# step 2 average across year
+ng_year_mean <- ng_month_mean %>%
+  group_by(State, Hub, Year) %>%
+  summarise(
+    Year_Mean_Price = mean(Month_Mean_Price, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# step 3 average price overall
+ng_mean <- ng_year_mean %>%
+  group_by(State, Hub) %>%
+  summarise(
+    NG_Price = mean(Year_Mean_Price, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# joining altogether
+analysis <- state_mean %>%
+  left_join(ng_mean,   by = "State") %>%
+  left_join(elec_mean, by = "State") %>%
+  select(-Hub.y, -Hub.x)
+
+# final sparkspread calculation
+analysis <- analysis %>%
+  mutate(
+    SparkSpread = Elec_Price - HeatRate * NG_Price
+  )
+
+# estimating the mean and standard deviation of the spark spread
+stats <- analysis %>%
+  summarise(
+    Mean_SparkSpread = mean(SparkSpread, na.rm = TRUE),
+    SD_SparkSpread   = sd(SparkSpread, na.rm = TRUE)
+  )
+
+analysis
+stats
+
+```
+
+## Visualization
+
+```{r Part_D.2_Visualization, echo=TRUE, message=FALSE, warning=FALSE}
+
+# graphical analysis
+library(ggplot2)
+
+# plot the spread for the seven states on the same graph
+# then conduct a visual assessment of profitability based on location
+plot <- analysis %>%
+  ggplot(aes(x = State, y = SparkSpread, color = State)) +
+  geom_point(size = 3, alpha = 0.7) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  labs(title = "Spark Spread by State",
+       y = "Spark Spread ($/MWh)", x = "US States") +
+  theme_minimal() + 
+  theme(
+    legend.position = "none",
+    plot.title = element_text(hjust = 0.5),
+    plot.margin = margin(t = 10, r = 5, b = 5, l = 10),
+    axis.title.x = element_text(margin = margin(t = 10)),  # push x title down
+    axis.title.y = element_text(margin = margin(r = 5))   # push y title left
+  )
+plot
+
+# visually identify if the spark spread has a seasonal component
+# this one will need some type of relationship with... calculating spark spread per season
+# or just a line plot by month
+
+# seasonal electricity
+# monthly elec prices = elec_month_mean
+# monthly ng prices = ng_month_mean
+# we'll use a consistent heatrate for simplicity sake
+# calculate monthly spark spread by state
+
+temp_elec <- elec_month_mean %>%
+  select(-Year, -Hub) %>%
+  rename(elec_month_price = Month_Mean_Price) %>%
+  group_by(State, Month) %>%
+  summarize(elec_month_price=mean(elec_month_price))
+
+temp_ng <- ng_month_mean %>%
+  select(-Year, -Hub) %>%
+  rename(ng_month_price = Month_Mean_Price) %>%
+  group_by(State, Month) %>%
+  summarize(ng_month_price=mean(ng_month_price))
+
+temp_ss <- state_mean %>%
+  left_join(temp_ng,   by = c("State")) %>%
+  left_join(temp_elec, by = c("State", "Month"))
+
+month_ss <- temp_ss %>%
+  rowwise() %>%
+  mutate(
+    monthly_SparkSpread = elec_month_price - HeatRate * ng_month_price
+  ) %>%
+  mutate(Month = factor(Month, levels = 1:12, labels = month.abb))
+
+plot2 <- month_ss %>%
+  ggplot(aes(x = Month, y = monthly_SparkSpread, color = State, group = State)) +
+  geom_line(linewidth = 1) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  labs(
+    title = "Monthly Spark Spread by State",
+    x = "Month",
+    y = "Spark Spread ($/MWh)"
+  ) +
+  theme_minimal()
+plot2
+
+seasonal_ss <- month_ss %>%
+  mutate(
+    Season = case_when(
+      Month %in% c("Dec","Jan","Feb") ~ "Winter",
+      Month %in% c("Mar","Apr","May") ~ "Spring",
+      Month %in% c("Jun","Jul","Aug") ~ "Summer",
+      Month %in% c("Sep","Oct","Nov") ~ "Fall"
+    ),
+    Season = factor(Season, levels = c("Winter","Spring","Summer","Fall"))
+  ) %>%
+  group_by(State, Season) %>%
+  summarise(
+    Mean_SS = mean(monthly_SparkSpread, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+plot3 <- seasonal_ss %>%
+  ggplot(aes(x = Season, y = Mean_SS, color = State, group = State)) +
+  geom_line(linewidth = 1) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  labs(
+    title = "Seasonal Spark Spread by State",
+    x = "Season",
+    y = "Spark Spread ($/MWh)"
+  ) +
+  theme_minimal()
+plot3
+
+```
+
+# Question 3 - Led by Nicole Tan
+
+# Question 4
+
+## Context
+
+Natural gas storage reports are measured in billions of cubic meters (bcm), and futures prices respond not to the raw change but to the surprise (actual storage change minus analysts’ forecasts). A lower-than-expected storage level signals increased demand, driving prices up, while a higher-than-expected level signals weaker demand, driving prices down. 
+
+Surprise = Actual Storage Change − Forecasted Storage Change
+
+## Part A: Import and Clean the Data
+
+```{r data import, echo=TRUE, message=FALSE, warning=FALSE}
+# list of analysts
+analysts <- c("Key", "Watson", "Seduski", "Rau")
+
+# import, rename column, kill the one duplicated date, filter to begin on January 1, 2019
+# step 1: import files
+analyst_list <- list()   # empty list to store data
+
+# "analyst_list[[name]]" accesses the contents of the dataframe within the list
+for (name in analysts) {
+  file <- here("4", "data", paste0(name, ".csv"))
+  analyst_list[[name]] <- read.csv(file) # imports the csv file and store as the name of the analyst within the list analyst_list
+
+  # rename 2nd column for every file as ("Estimate_", name)
+  colnames(analyst_list[[name]])[2] <- paste0("Estimate_", name)
+
+  # convert character to Date (month/day/year)
+  analyst_list[[name]]$Release.Date <- as.Date(analyst_list[[name]]$Release.Date,
+                                             format = "%m/%d/%Y")
+
+  # drop duplicate dates
+  analyst_list[[name]] <- analyst_list[[name]][!duplicated(analyst_list[[name]]$Release.Date), ]
+
+  # filter to dates on/after Jan 1, 2019
+  analyst_list[[name]] <- analyst_list[[name]][analyst_list[[name]]$Release.Date >= as.Date("2019-01-01"), ]
+  
+  # analyst_list[[name]] <- analyst_list[[name]] this is the name of the dataframe, then this is the location of the rows where we keep values larger or equal to 2019-01-01 in column Release.Date [analyst_list[[name]]$Release.Date >= as.Date("2019-01-01"), ]
+  
+}
+
+# sanity check: compare if the "actual" column differs between the four dfs
+
+identical(analyst_list$Key[[3]], analyst_list$Watson[[3]]) &&
+identical(analyst_list$Key[[3]], analyst_list$Seduski[[3]]) &&
+identical(analyst_list$Key[[3]], analyst_list$Rau[[3]])
+
+# they are all the same, time to combine; don't see a point in keeping Rank and Score
+
+aggregate <- analyst_list$Key %>%
+  select(-Score, -Rank) %>%
+  full_join(analyst_list$Watson %>% select(-Actual, -Score, -Rank), by = "Release.Date") %>%
+  full_join(analyst_list$Seduski %>% select(-Actual, -Score, -Rank), by = "Release.Date") %>%
+  full_join(analyst_list$Rau %>% select(-Actual, -Score, -Rank), by = "Release.Date")
+
+# reorganize columns for clarity and remove any blank rows
+
+aggregate <- aggregate[, c("Release.Date", "Actual", "Estimate_Key", "Estimate_Watson", "Estimate_Seduski", "Estimate_Rau")] %>%
+  filter(!if_all(everything(), is.na))
+
+# check empty Key_Estimates
+na_dates <- aggregate$Release.Date[is.na(aggregate$Estimate_Key)]
+na_dates
+
+# use one before and one after to calculate mean values for Estimate_Key
+# if Estimate_Key is NA, and the value before and after it are not NA, then we add those two values and divide by 2. If not NA, then keep as is.
+aggregate <- aggregate %>%
+  arrange(Release.Date) %>% # first make sure date is in ascending order
+  mutate(Estimate_Key = ifelse(
+    is.na(Estimate_Key) & !is.na(lag(Estimate_Key)) & !is.na(lead(Estimate_Key)),
+    (lag(Estimate_Key) + lead(Estimate_Key)) / 2,
+    Estimate_Key
+  ))
+
+# check if the above was correct
+# arrange by date, create two new columns previous day and next day for all values, then filter for the only three dates that were NA, then condense dataframe before calculating the values.  
+
+check <- aggregate %>%
+  arrange(Release.Date) %>%
+  mutate(
+    prev_day = lag(Estimate_Key),
+    next_day = lead(Estimate_Key)
+  ) %>%
+  filter(Release.Date %in% na_dates) %>%
+  select(Release.Date, prev_day, Estimate_Key, next_day) %>%
+  mutate (
+    check = (prev_day + next_day) / 2
+  )
+
+identical(check$Estimate_Key, check$check)
+
+# calculation looks good
+
+# recall that actual was identical across all 4 data files, so we retain Actual
+# construct the weekly estimateAvg column across the 4 analysis, ignoring NAs
+estimateAvg <- aggregate %>%
+  rowwise() %>%
+  mutate(
+    estimateAvg = mean(c_across(starts_with("Estimate_")), na.rm = TRUE)) %>%
+  ungroup()
+
+# construct the surprise_analyst columns by subtracting the estimate from the actual
+surprise <- estimateAvg %>%
+  mutate(
+    Surprise_Key = Actual - Estimate_Key,
+    Surprise_Watson = Actual - Estimate_Watson,
+    Surprise_Seduski = Actual - Estimate_Seduski,
+    Surprise_Rau = Actual - Estimate_Rau,
+  )
+
+```
+
+## Part B: Compare Analysts
+
+We will produce two graphs in Part B:
+1) Key vs Overall Average Estimates
+  - plot 1: Key and Average time series visualization
+  - plot 2: Key's difference to the average
+2) Surprise Over Time Around Zero
+  - we will present the four analysts' surprises individually as well as the average
+
+```{r visualization1, echo=TRUE, message=TRUE, warning=FALSE}
+
+# time-series of Key and estimateAvg overlapped
+fig_1 <- surprise %>%
+  ggplot(aes(x = Release.Date)) +
+  geom_line(aes(y = estimateAvg, color = "Overall Avg"), size = 0.7) +
+  geom_line(aes(y = Estimate_Key, color = "Key"), size = 0.7, alpha = 0.7) +
+  scale_color_manual(values = c("Key" = "black", "Overall Avg" = "red"), name = "Analyst") +
+  labs(title = "Key vs Average Estimates",
+       y = "Estimated Change in Storage (bcm)", x = "Date") +
+  theme_minimal()
+
+fig_1
+```
+
+The time series graph of Key vs the analyst average shows much overlap. While this graph is a good way of seeing how much Key's data contributed to the average, we're interested in the differences; the next graph will show Key's deviation to the average by subtracting the average from Key's estimate. 
+
+Deviation = Key's Estimate - Average Estimate
+
+Where positive values equals Key's estimate > average estimate and vice versa. 
+
+```{r visualization2, echo=TRUE, message=TRUE, warning=FALSE}
+fig_2 <- surprise %>%
+  mutate(Deviation_Key = Estimate_Key - estimateAvg) %>%
+  ggplot(aes(x = Release.Date, y = Deviation_Key)) +
+  geom_point(alpha = 0.7) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  labs(title = "Key's Deviation from Overall Average",
+       y = "Deviation (Key − Overall Avg)", x = "Date") +
+  theme_minimal()
+
+fig_2
+```
+Next, we visualize the Surprise Over Time Around Zero by presenting the four analysts' surprises individually
+
+```{r visualization3, echo=TRUE, message=TRUE, warning=FALSE}
+
+# pivot the data longer
+surprise_long <- surprise %>%
+  pivot_longer(
+    cols = starts_with("Surprise_"),
+    names_to = "analysts",
+    values_to = "surprise"
+  ) %>%
+  mutate(
+    analyst = sub("Surprise_", "", analysts) # clean up names
+  )
+
+# plot
+fig_3 <- ggplot(surprise_long, aes(x = Release.Date, y = surprise, color = analyst)) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  geom_line(linewidth = 0.2) +
+  labs(
+    title = "Surprise by Analyst",
+    x = "Week",
+    y = "Surprise (Actual − Estimate)",
+    color = "Analyst"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    panel.grid.minor = element_blank(),
+    legend.position = "bottom"
+  )
+
+fig_3
+
+```
+
+## Part C: Integrate with Futures Prices
+
+Note that the futures prices are in units $/MMBtu
+
+```{r futures data, echo=TRUE, message=TRUE, warning=FALSE}
+
+# data import and calculate response
+ngv <- read.csv(here("4", "data", "ngv25_daily-nearby.csv")) %>%
+  select(Time, Last, Open) %>%
+  mutate(
+    Response = Last - Open
+  )
+
+# convert "Time" to "Release.Date" and parse date format, then remove "Time"
+ngv$Release.Date <- ymd(ngv$Time)
+ngv <- ngv %>%
+  select(-Time)
+
+# join futures data with surprise data by Release.Date
+all_data <- surprise %>%
+  inner_join(ngv, by = "Release.Date") %>%
+  mutate(
+    # calculate surpriseAvg per day, then the two scaled variables to 10 million cubic feet
+    # note that 1 billion cubic feet = 100x10 million cubic feet
+    surpriseAvg = (rowMeans(across(starts_with("Surprise_")), na.rm = TRUE)),
+    surpriseAvg_scaled = surpriseAvg*100,
+    Surprise_Key_scaled = Surprise_Key*100
+  )
+
+```
+
+## Part D: Analysis of Price Response
+1) Plot the futures price response variable and the surprise variable on the same graph. Do this for both the first analyst and the group of analysts as a whole. Based on this visualization, is there evidence that the futures price responds to surprise information in the report? Is there a distinct difference in the apparent correlation of the price response to surprise information for the first analyst versus the group of analysts as a whole?
+
+```{r visualization4, echo=TRUE, message=TRUE, warning=FALSE}
+fig_4 <- ggplot(all_data, aes(x = Surprise_Key_scaled, y = Response)) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  geom_vline(xintercept = 0, linetype = "dashed") +
+  geom_point() +
+  labs(
+    title = "Futures Price Response vs Surprise (Key)",
+    x = "Key Surprise (Actual − Estimate)",
+    y = "Futures Price Response"
+  ) +
+  theme_minimal()
+
+fig_4
+```
+
+```{r visualization5, echo=TRUE, message=TRUE, warning=FALSE}
+fig_5 <- ggplot(all_data, aes(x = surpriseAvg_scaled, y = Response)) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  geom_vline(xintercept = 0, linetype = "dashed") +
+  geom_point() +
+  labs(
+    title = "Futures Price Response vs Surprise (Avg)",
+    x = "Avg Surprise (Actual − Estimate)",
+    y = "Futures Price Response"
+  ) +
+  theme_minimal()
+
+fig_5
+```
+
+## Theory
+Response variable is calculated using the Last Price - Open Price, which proxies for how much the market responded to the storage information report. The unanticipated difference is Actual storage - estimated storage. 
+
+2) Regress the response variable on the surprise variable. Do separate regressions for the first analyst and the group of analysts as a whole. Are either of the estimated response coefficients statistically significant? If yes, do the response variables have the anticipated sign?
+
+```{r reg, echo=TRUE, message=TRUE, warning=FALSE}
+# key
+key <- lm(Response ~ Surprise_Key, data = all_data)
+summary(key)
+
+# average
+analysts <- lm(Response ~ surpriseAvg, data = all_data)
+summary(analysts)
+```
+
+3) If the coefficient that you estimated is valid (e.g., correct sign and statistically significant) then estimate the inverse supply elasticity, which is the percent difference in the futures price for a percent decrease in natural gas stocks. Does this supply elasticity have a reasonable value (e.g., between 0 and 1)?
+
+```{r elasticity, echo=TRUE, message=TRUE, warning=FALSE}
+
+# pull beta1 from the two models
+beta_key <- coef(key)["Surprise_Key"]
+beta_avg <- coef(analysts)["surpriseAvg"]
+
+# to calculate elasticity, we would need mean quantity over this period of time
+ngshistory <- read.csv(here("4", "data", "ngshistory.csv"))
+
+# use row 6 as column names, then drop top 6 rows
+colnames(ngshistory) <- as.character(ngshistory[6, ])
+ngshistory <- ngshistory[-(1:6), ]
+ngshistory$Date <- dmy(ngshistory$`Week ending`)
+  
+ngshistory <- ngshistory %>%
+  select(Date, `Total Lower 48`) %>%
+  filter(Date >= as.Date("2019-01-04") & (Date <= as.Date("2025-04-10"))) %>%
+  mutate(`Total Lower 48` = parse_number(`Total Lower 48`)) 
+
+# means
+Pbar <- mean(ngv$Last, na.rm = TRUE)
+Qbar <- mean(ngshistory$`Total Lower 48`, na.rm = TRUE)
+
+# inverse elasticities
+eps_key <- beta_key * (Qbar / Pbar)
+eps_avg <- beta_avg * (Qbar / Pbar)
+
+eps_key
+eps_avg
+
+# regular elasticity
+eps_key_regular <- abs(1 / eps_key)
+eps_avg_regular <- abs(1 / eps_avg)
+
+eps_key_regular
+eps_avg_regular
+```
+
+4) Describe how an employee of the firm in charge of the report’s release could profit if that employee decided to trade on the contents of the report before the report is released (i.e., inside trading).
+
+They can easily profit through insider trading by shorting gas if they see increased storage amounts or going long on gas if they see decreased storage amounts ahead of time.
