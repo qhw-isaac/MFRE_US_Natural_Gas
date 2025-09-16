@@ -11,7 +11,7 @@
 
 <meta name="author" content="Isaac Qi" />
 
-<meta name="date" content="2025-09-15" />
+<meta name="date" content="2025-09-16" />
 
 <title>Q2</title>
 
@@ -352,7 +352,7 @@ display: none;
 
 <h1 class="title toc-ignore">Q2</h1>
 <h4 class="author">Isaac Qi</h4>
-<h4 class="date">2025-09-15</h4>
+<h4 class="date">2025-09-16</h4>
 
 </div>
 
@@ -382,7 +382,7 @@ temp_loop &lt;- list()
 
 # data aggregation loop
 for (i in years) {
-  file &lt;- here(&quot;2&quot;, &quot;data&quot;, &quot;powerplant&quot;, paste0(i, &quot;.csv&quot;))
+  file &lt;- here(&quot;2&quot;, &quot;powerplant&quot;, paste0(i, &quot;.csv&quot;))
   temp &lt;- read.csv(file)
   
 # use row 5 as column names, then drop top 5 rows
@@ -503,7 +503,7 @@ in the code below.</li>
 across months, years and firms for one entry per state.</li>
 </ol>
 <pre class="r"><code># start with importing excludeDF.csv and renaming its columns to match final_B
-excludeDF &lt;- read.csv(here(&quot;2&quot;, &quot;data&quot;, &quot;excludeDF.csv&quot;)) %&gt;%
+excludeDF &lt;- read.csv(here(&quot;2&quot;, &quot;excludeDF.csv&quot;)) %&gt;%
   rename(`Plant Id` = plant_id) %&gt;%
   rename(`Plant State` = plant_state) %&gt;%
   rename(Year = year)
@@ -582,10 +582,10 @@ natural gas prices for 2014-2017</li>
 </ol>
 <pre class="r"><code># electricity data
 # load in data and bind into one large df
-electricity_2014 &lt;- read.csv(here(&quot;2&quot;, &quot;data&quot;, &quot;electricity&quot;, &quot;2014_electricity.csv&quot;))
-electricity_2015 &lt;- read.csv(here(&quot;2&quot;, &quot;data&quot;, &quot;electricity&quot;, &quot;2015_electricity.csv&quot;))
-electricity_2016 &lt;- read.csv(here(&quot;2&quot;, &quot;data&quot;, &quot;electricity&quot;, &quot;2016_electricity.csv&quot;))
-electricity_2017 &lt;- read.csv(here(&quot;2&quot;, &quot;data&quot;, &quot;electricity&quot;, &quot;2017_electricity.csv&quot;))
+electricity_2014 &lt;- read.csv(here(&quot;2&quot;, &quot;electricity&quot;, &quot;2014_electricity.csv&quot;))
+electricity_2015 &lt;- read.csv(here(&quot;2&quot;, &quot;electricity&quot;, &quot;2015_electricity.csv&quot;))
+electricity_2016 &lt;- read.csv(here(&quot;2&quot;, &quot;electricity&quot;, &quot;2016_electricity.csv&quot;))
+electricity_2017 &lt;- read.csv(here(&quot;2&quot;, &quot;electricity&quot;, &quot;2017_electricity.csv&quot;))
 
 electricity_price &lt;- rbind(electricity_2014, electricity_2015, electricity_2016, electricity_2017)
 
@@ -609,10 +609,10 @@ electricity_price &lt;- electricity_price %&gt;%
 
 # natural gas data
 # load in data and bind into one large df
-ng_2014 &lt;- read.csv(here(&quot;2&quot;, &quot;data&quot;, &quot;ng&quot;, &quot;2014_ng.csv&quot;))
-ng_2015 &lt;- read.csv(here(&quot;2&quot;, &quot;data&quot;, &quot;ng&quot;, &quot;2015_ng.csv&quot;))
-ng_2016 &lt;- read.csv(here(&quot;2&quot;, &quot;data&quot;, &quot;ng&quot;, &quot;2016_ng.csv&quot;))
-ng_2017 &lt;- read.csv(here(&quot;2&quot;, &quot;data&quot;, &quot;ng&quot;, &quot;2017_ng.csv&quot;))
+ng_2014 &lt;- read.csv(here(&quot;2&quot;, &quot;ng&quot;, &quot;2014_ng.csv&quot;))
+ng_2015 &lt;- read.csv(here(&quot;2&quot;, &quot;ng&quot;, &quot;2015_ng.csv&quot;))
+ng_2016 &lt;- read.csv(here(&quot;2&quot;, &quot;ng&quot;, &quot;2016_ng.csv&quot;))
+ng_2017 &lt;- read.csv(here(&quot;2&quot;, &quot;ng&quot;, &quot;2017_ng.csv&quot;))
 
 ng_price &lt;- rbind(ng_2014, ng_2015, ng_2016, ng_2017)
 

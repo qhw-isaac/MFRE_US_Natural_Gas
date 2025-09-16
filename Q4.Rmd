@@ -2,11 +2,14 @@
 title: "Q4"
 author: "Isaac Qi, Safiya Adamu, Nicole Tan"
 date: "`r Sys.Date()`"
-output: html_document
+output:
+  html_document: default
+  pdf_document: default
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = TRUE)
+# default output = show code, hide warnings and outputs
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
 ```
 
 ```{r library}
@@ -36,7 +39,7 @@ analyst_list <- list()   # empty list to store data
 
 # "analyst_list[[name]]" accesses the contents of the dataframe within the list
 for (name in analysts) {
-  file <- here("4", "data", paste0(name, ".csv"))
+  file <- here("4", paste0(name, ".csv"))
   analyst_list[[name]] <- read.csv(file) # imports the csv file and store as the name of the analyst within the list analyst_list
 
   # rename 2nd column for every file as ("Estimate_", name)
@@ -169,6 +172,7 @@ fig_2 <- surprise %>%
 
 fig_2
 ```
+
 Next, we visualize the Surprise Over Time Around Zero by presenting the four analysts' surprises individually
 
 ```{r visualization3, echo=TRUE, message=TRUE, warning=FALSE}
@@ -211,7 +215,7 @@ Note that the futures prices are in units $/MMBtu
 ```{r futures data, echo=TRUE, message=TRUE, warning=FALSE}
 
 # data import and calculate response
-ngv <- read.csv(here("4", "data", "ngv25_daily-nearby.csv")) %>%
+ngv <- read.csv(here("4", "ngv25_daily-nearby.csv")) %>%
   select(Time, Last, Open) %>%
   mutate(
     Response = Last - Open
@@ -292,7 +296,7 @@ beta_key <- coef(key)["Surprise_Key"]
 beta_avg <- coef(analysts)["surpriseAvg"]
 
 # to calculate elasticity, we would need mean quantity over this period of time
-ngshistory <- read.csv(here("4", "data", "ngshistory.csv"))
+ngshistory <- read.csv(here("4", "ngshistory.csv"))
 
 # use row 6 as column names, then drop top 6 rows
 colnames(ngshistory) <- as.character(ngshistory[6, ])
