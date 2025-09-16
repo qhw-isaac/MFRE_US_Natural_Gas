@@ -99,6 +99,14 @@ powerplant_data <- powerplant_data %>%
     .groups = "drop"
   )
 
+# in general, heatrate is not meaningful if netgeneration is negative; while a negative net generation can signal inefficiencies, it likely reflects a plant that is not operational. we filter out negative net generation before calculating heatrate.
+# ~ = function, replace(. = placeholder for the values we are parsing, if that value is less than 0, NA)
+
+powerplant_data <- powerplant_data %>%
+  mutate(
+    across(starts_with("Netgen"), ~ replace(., . < 0, NA))
+    )
+
 # the data contains 0s which will result in INF, -INF, NaN, or NA
 # need to use safe divide to mitigate this
 
@@ -137,11 +145,13 @@ output_B <- simplified_df %>%
 
 ```{r Part_B.2_Data_Check, echo=TRUE, message=FALSE, warning=FALSE}
 
+# this is a check to see if any negative heatrates exist in the data
+
 heatrate_check <- output_B %>%
   summarise(
-    total     = sum(!is.na(c_across(starts_with("HeatRate")))), # sum all non-empty rows with columns starting with HeatRate
-    negatives = sum(c_across(starts_with("HeatRate")) < 0, na.rm = TRUE), # negative
-    positives = sum(c_across(starts_with("HeatRate")) >= 0, na.rm = TRUE) # positive
+    total = sum(!is.na(c_across(starts_with("HeatRate")))), # sum all non-empty rows with columns starting with HeatRate
+    negatives = sum(c_across(starts_with("HeatRate")) < 0, na.rm = TRUE),
+    positives = sum(c_across(starts_with("HeatRate")) >= 0, na.rm = TRUE)
   ) %>%
   mutate(percent_negative = 100 * negatives / total)
 

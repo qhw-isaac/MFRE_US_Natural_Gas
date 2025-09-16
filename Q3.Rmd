@@ -6,7 +6,8 @@ output: html_document
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = TRUE)
+# default output = show code, hide warnings and outputs
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
 ```
 
 ```{r library, message = FALSE}
@@ -155,7 +156,7 @@ ggplot(period_gas_price, mapping = aes(x = parse_number (US_chg), y = parse_numb
   geom_point(alpha = 0.5) +
   geom_smooth(method = "lm") +
   labs(
-    title = "U.S. vs U.K. Natural Gas Futures Returns",
+    title = "Fig 3: U.S. vs U.K. Natural Gas Futures Returns",
     x = "U.S. Returns ",
     y = "U.K. Returns ",
     color = "Period")
