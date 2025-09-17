@@ -19,8 +19,6 @@ library(here)
 library(lmerTest) # linear regression
 ```
 
-# Question 4
-
 ## Context
 
 Natural gas storage reports are measured in billions of cubic meters (bcm), and futures prices respond not to the raw change but to the surprise (actual storage change minus analysts’ forecasts). A lower-than-expected storage level signals increased demand, driving prices up, while a higher-than-expected level signals weaker demand, driving prices down. 
@@ -54,9 +52,6 @@ for (name in analysts) {
 
   # filter to dates on/after Jan 1, 2019
   analyst_list[[name]] <- analyst_list[[name]][analyst_list[[name]]$Release.Date >= as.Date("2019-01-01"), ]
-  
-  # analyst_list[[name]] <- analyst_list[[name]] this is the name of the dataframe, then this is the location of the rows where we keep values larger or equal to 2019-01-01 in column Release.Date [analyst_list[[name]]$Release.Date >= as.Date("2019-01-01"), ]
-  
 }
 
 # sanity check: compare if the "actual" column differs between the four dfs
@@ -65,7 +60,7 @@ identical(analyst_list$Key[[3]], analyst_list$Watson[[3]]) &&
 identical(analyst_list$Key[[3]], analyst_list$Seduski[[3]]) &&
 identical(analyst_list$Key[[3]], analyst_list$Rau[[3]])
 
-# they are all the same, time to combine; don't see a point in keeping Rank and Score
+# they are all the same, time to combine; drop Rank and Score as they are not relevant
 
 aggregate <- analyst_list$Key %>%
   select(-Score, -Rank) %>%
@@ -133,11 +128,13 @@ surprise <- estimateAvg %>%
 ## Part B: Compare Analysts
 
 We will produce two graphs in Part B:
+
 1) Key vs Overall Average Estimates
-  - plot 1: Key and Average time series visualization
-  - plot 2: Key's difference to the average
+    - plot 1: Key and Average time series visualization
+    - plot 2: Key's difference to the average
+  
 2) Surprise Over Time Around Zero
-  - we will present the four analysts' surprises individually as well as the average
+    - we will present the four analysts' surprises individually as well as the average
 
 ```{r visualization1, echo=TRUE, message=TRUE, warning=FALSE}
 
@@ -156,9 +153,7 @@ fig_1
 
 The time series graph of Key vs the analyst average shows much overlap. While this graph is a good way of seeing how much Key's data contributed to and thus aligned with the average, we're interested in the differences; the next graph will show Key's deviation to the average by subtracting the average from Key's estimate. 
 
-Deviation = Key's Estimate - Average Estimate
-
-Where positive values equals Key's estimate > average estimate and vice versa. 
+Note: positive values equals Key's estimate > average estimate and vice versa. 
 
 ```{r visualization2, echo=TRUE, message=TRUE, warning=FALSE}
 fig_2 <- surprise %>%
@@ -244,7 +239,7 @@ all_data <- surprise %>%
 ```
 
 ## Part D: Analysis of Price Response
-1) Plot the futures price response variable and the surprise variable on the same graph. Do this for both the first analyst and the group of analysts as a whole. Based on this visualization, is there evidence that the futures price responds to surprise information in the report? Is there a distinct difference in the apparent correlation of the price response to surprise information for the first analyst versus the group of analysts as a whole?
+### 1. Plot the futures price response variable and the surprise variable on the same graph. Do this for both the first analyst and the group of analysts as a whole. Based on this visualization, is there evidence that the futures price responds to surprise information in the report? Is there a distinct difference in the apparent correlation of the price response to surprise information for the first analyst versus the group of analysts as a whole?
 
 ```{r visualization4, echo=TRUE, message=TRUE, warning=FALSE}
 fig_4 <- ggplot(all_data, aes(x = Surprise_Key_scaled, y = Response)) +
@@ -276,12 +271,14 @@ fig_5 <- ggplot(all_data, aes(x = surpriseAvg_scaled, y = Response)) +
 fig_5
 ```
 
-Purely descriptively, there is no evidence that the futures price responds to surprise information for both Key specifically and the average among analysts. This is because there is no observable linear trends from the data, particularly a negative sloping linear trend. There's also no clear difference between the two figures that are meaningful enough to produce any conclusions; more analysis is needed. 
+Since we will be performing a regression analysis, we opted to generate the figure purely descriptively. Visually, there is no evidence that the futures price responds to surprise information for both Key specifically and the average among analysts. There is no observable linear trends from the data, particularly a negative sloping linear trend that we hypothesized.
 
-## Theory
+There's minor differences between the two figures. Key's figure shows very little pattern, but the mean amongst analysts shows more clustering near the origin. While we can observe a slight negative linear trend in the second figure, more analysis is needed to draw conclusions. 
+
+### Theory
 Response variable is calculated using the Last Price - Open Price, which proxies for how much the market responded to the storage information report. The unanticipated difference is Actual storage - estimated storage. 
 
-2) Regress the response variable on the surprise variable. Do separate regressions for the first analyst and the group of analysts as a whole. Are either of the estimated response coefficients statistically significant? If yes, do the response variables have the anticipated sign?
+### 2. Regress the response variable on the surprise variable. Do separate regressions for the first analyst and the group of analysts as a whole. Are either of the estimated response coefficients statistically significant? If yes, do the response variables have the anticipated sign?
 
 ```{r reg, echo=TRUE, message=TRUE, warning=FALSE}
 # key
@@ -297,7 +294,7 @@ Both Key and the average among analysts are statistically significant with the c
 
 It is important to note the R^2 value as a diagnostic, which are as low as 3.364% and 3.993%, respectively. This matches with our scatterplot previously; it would be difficult to observe a linear trend visually that explains a lower percentage of the overall data. In addition, the slope is also small and negative.
 
-3) If the coefficient that you estimated is valid (e.g., correct sign and statistically significant) then estimate the inverse supply elasticity, which is the percent difference in the futures price for a percent decrease in natural gas stocks. Does this supply elasticity have a reasonable value (e.g., between 0 and 1)?
+### 3. If the coefficient that you estimated is valid (e.g., correct sign and statistically significant) then estimate the inverse supply elasticity, which is the percent difference in the futures price for a percent decrease in natural gas stocks. Does this supply elasticity have a reasonable value (e.g., between 0 and 1)?
 
 ```{r elasticity, echo=TRUE, message=TRUE, warning=FALSE}
 
@@ -306,6 +303,7 @@ beta_key <- coef(key)["Surprise_Key"]
 beta_avg <- coef(analysts)["surpriseAvg"]
 
 # to calculate elasticity, we would need mean quantity over this period of time
+# units here is bcf
 ngshistory <- read.csv(here("4", "ngshistory.csv"))
 
 # use row 6 as column names, then drop top 6 rows
@@ -323,6 +321,7 @@ Pbar <- mean(ngv$Last, na.rm = TRUE)
 Qbar <- mean(ngshistory$`Total Lower 48`, na.rm = TRUE)
 
 # inverse elasticities
+# since the regression data units was in bcf, no conversion is needed here
 eps_key <- beta_key * (Qbar / Pbar)
 eps_avg <- beta_avg * (Qbar / Pbar)
 
@@ -338,6 +337,8 @@ eps_avg_regular
 ```
 Yes, the resulting supply elasticity does have a reasonable value of 0.51 or 0.49. This aligns with the natural gas supply industry being inelastic. 
 
-4) Describe how an employee of the firm in charge of the report’s release could profit if that employee decided to trade on the contents of the report before the report is released (i.e., inside trading).
+### 4. Describe how an employee of the firm in charge of the report’s release could profit if that employee decided to trade on the contents of the report before the report is released (i.e., inside trading).
 
-They can easily profit through insider trading by shorting gas if they see increased storage amounts or going long on gas if they see decreased storage amounts ahead of time.
+They can easily profit through insider trading by shorting gas if they see increased storage amounts or going long on gas if they see decreased storage amounts ahead of time. 
+
+For example, if the employee knows that storage will be higher than the analysts' estimates, they will lock in the current price by selling a futures contract (going short), and when the report is released, offset their short when the market adjusts to the surprise excess storage, which signals less demand and therefore lowering the price, allowing the employee to profit.

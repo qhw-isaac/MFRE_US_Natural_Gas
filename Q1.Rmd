@@ -10,8 +10,6 @@ output: html_document
 knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
 ```
 
-# Question 1 - Led by Safiya Adamu
-
 ## Commitment of Traders(COT)
 
 Question 1 evaluates merchants' average net position in the natural gas futures market when there is an expected or unexpected change in average temperature. First, we aim to identify if there is an inherent seasonality factor for merchants' likelihood to hedge. Then we evaluate how temperature influences their decision making. We begin by assuming that the colder months will see more hedging activity due to the raw increase in sales as households require more heating, leading to a large and negative average net position as more merchants take on short positions. Net position is calculated as merchant longs minus merchant shorts. 
