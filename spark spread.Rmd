@@ -12,9 +12,10 @@ knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
 
 ```{r library}
 # Load packages
-library(tidyverse) # includes ggplot2, dplyr, tidyr, readr, and lubridate
+library(tidyverse)
 library(here)
-library(lmerTest) # linear regression
+library(lmerTest)
+library(ggplot2)
 ```
 
 ## Part A: 
@@ -37,7 +38,7 @@ temp_loop <- list()
 
 # data aggregation loop
 for (i in years) {
-  file <- here("2", "powerplant", paste0(i, ".csv"))
+  file <- here("data", "powerplant", paste0(i, ".csv"))
   temp <- read.csv(file)
   
 # use row 5 as column names, then drop top 5 rows
@@ -172,7 +173,7 @@ heatrate_check
 ```{r Part_C_Data_Processing, echo=TRUE, message=FALSE, warning=FALSE}
 
 # start with importing excludeDF.csv and renaming its columns to match final_B
-excludeDF <- read.csv(here("2", "excludeDF.csv")) %>%
+excludeDF <- read.csv(here("data", "excludeDF.csv")) %>%
   rename(`Plant Id` = plant_id) %>%
   rename(`Plant State` = plant_state) %>%
   rename(Year = year)
@@ -243,10 +244,10 @@ state_mean
 
 # electricity data
 # load in data and bind into one large df
-electricity_2014 <- read.csv(here("2", "electricity", "2014_electricity.csv"))
-electricity_2015 <- read.csv(here("2", "electricity", "2015_electricity.csv"))
-electricity_2016 <- read.csv(here("2", "electricity", "2016_electricity.csv"))
-electricity_2017 <- read.csv(here("2", "electricity", "2017_electricity.csv"))
+electricity_2014 <- read.csv(here("data", "electricity", "2014_electricity.csv"))
+electricity_2015 <- read.csv(here("data", "electricity", "2015_electricity.csv"))
+electricity_2016 <- read.csv(here("data", "electricity", "2016_electricity.csv"))
+electricity_2017 <- read.csv(here("data", "electricity", "2017_electricity.csv"))
 
 electricity_price <- rbind(electricity_2014, electricity_2015, electricity_2016, electricity_2017)
 
@@ -270,10 +271,10 @@ electricity_price <- electricity_price %>%
 
 # natural gas data
 # load in data and bind into one large df
-ng_2014 <- read.csv(here("2", "ng", "2014_ng.csv"))
-ng_2015 <- read.csv(here("2", "ng", "2015_ng.csv"))
-ng_2016 <- read.csv(here("2", "ng", "2016_ng.csv"))
-ng_2017 <- read.csv(here("2", "ng", "2017_ng.csv"))
+ng_2014 <- read.csv(here("data", "ng", "2014_ng.csv"))
+ng_2015 <- read.csv(here("data", "ng", "2015_ng.csv"))
+ng_2016 <- read.csv(here("data", "ng", "2016_ng.csv"))
+ng_2017 <- read.csv(here("data", "ng", "2017_ng.csv"))
 
 ng_price <- rbind(ng_2014, ng_2015, ng_2016, ng_2017)
 
@@ -419,10 +420,6 @@ stats
 ## Visualization
 
 ```{r Part_D.2_Visualization, echo=TRUE, message=FALSE, warning=FALSE}
-
-# graphical analysis
-library(ggplot2)
-
 # plot the spread for the seven states on the same graph
 # then conduct a visual assessment of profitability based on location
 plot <- analysis %>%
@@ -512,6 +509,6 @@ plot3 <- seasonal_ss %>%
     y = "Spark Spread ($/MWh)"
   ) +
   theme_minimal()
-plot3
 
+plot3
 ```
